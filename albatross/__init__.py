@@ -1,5 +1,7 @@
 """Albatross marine deployment endurance and resource-margin simulation."""
 
+from .config import load_scenario, load_scenarios
+from .engine import simulate
 from .models import (
     Battery,
     ConstantTemperature,
@@ -12,6 +14,7 @@ from .models import (
     Storage,
     TemperatureSeries,
 )
+from .results import SimulationResult
 
 __version__ = "0.1.0"
 
@@ -26,4 +29,8 @@ __all__ = [
     "ScenarioValidationError",
     "Storage",
     "TemperatureSeries",
+    "SimulationResult",
+    "simulate",
+    "load_scenario",
+    "load_scenarios",
 ]
