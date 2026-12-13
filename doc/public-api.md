@@ -8,11 +8,11 @@ and documentation must preserve.
 
 The following API is the initial stable surface:
 
-- `marinesim.Scenario`
-- `marinesim.simulate`
-- `marinesim.load_scenario`
-- `marinesim.SimulationResult`
-- `marinesim.ScenarioValidationError`
+- `albatross.Scenario`
+- `albatross.simulate`
+- `albatross.load_scenario`
+- `albatross.SimulationResult`
+- `albatross.ScenarioValidationError`
 
 All names are subject to semantic versioning. The repository should not rename
 or silently reinterpret fields marked as stable in this document.
@@ -41,7 +41,7 @@ Decimal units use SI prefixes: 1 GB = 1000 MB and 1 MB = 1000000 bytes.
 This avoids collision with binary KiB/MiB/GiB units.
 
 Users should not need a unit library for v0.1. If a future release adds unit
-objects or conversion helpers, `marinesim` will retain these canonical fields
+objects or conversion helpers, `albatross` will retain these canonical fields
 and return values in the canonical units unless the caller explicitly requests
 conversion.
 
@@ -50,7 +50,7 @@ conversion.
 The shortest Python workflow should be:
 
 ```python
-import marinesim as ms
+import albatross as ms
 
 scenario = ms.Scenario(
     name="ctd-example",

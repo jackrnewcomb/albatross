@@ -1,6 +1,6 @@
-# marinesim
+# albatross
 
-`marinesim` is an open-source Python library for estimating marine deployment
+`albatross` is an open-source Python library for estimating marine deployment
 endurance and resource margins.
 
 The MVP answers a focused question: for a fixed moored instrument deployment,
@@ -33,13 +33,13 @@ python -m pip install -e ".[dev]"
 For the published package:
 
 ```bash
-python -m pip install marinesim
+python -m pip install albatross
 ```
 
 ## Quick start
 
 ```python
-import marinesim as ms
+import albatross as ms
 
 scenario = ms.load_scenario("scenario.yaml")
 result = ms.simulate(scenario)
@@ -79,4 +79,4 @@ executable examples for numerical, API, and configuration changes.
 
 ## License
 
-`marinesim` is licensed under the MIT License. See [LICENSE](LICENSE).
+`albatross` is licensed under the MIT License. See [LICENSE](LICENSE).

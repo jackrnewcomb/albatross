@@ -1,6 +1,6 @@
 # MVP Validation and Test Plan
 
-This document defines how to verify that `marinesim` v0.1 is numerically
+This document defines how to verify that `albatross` v0.1 is numerically
 correct, reproducible, and safe to use for planning estimates.
 
 ## Validation Goals

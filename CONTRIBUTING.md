@@ -21,7 +21,7 @@ pre-commit install
 pytest
 ruff check .
 ruff format --check .
-mypy marinesim
+mypy albatross
 python -m build
 ```
 

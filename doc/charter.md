@@ -1,8 +1,8 @@
-# Marine Deployment & Survey Logistics Simulator
+# Albatross
 
 ## Working Title
 
-`marinesim` or `pelagicsim`
+`albatross`
 
 ## Charter
 

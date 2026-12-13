@@ -1,5 +1,5 @@
-import marinesim
+import albatross
 
 
 def test_package_version() -> None:
-    assert marinesim.__version__ == "0.1.0"
+    assert albatross.__version__ == "0.1.0"

@@ -32,7 +32,7 @@ jobs:
         run: python -m ruff format --check .
 
       - name: Type check
-        run: python -m mypy marinesim
+        run: python -m mypy albatross
 
       - name: Build
         run: python -m build

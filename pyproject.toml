@@ -3,14 +3,14 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "marinesim"
+name = "albatross"
 version = "0.1.0"
 description = "Transparent marine deployment endurance and resource-margin simulation"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
 authors = [
-  { name = "marinesim contributors" }
+  { name = "albatross contributors" }
 ]
 dependencies = [
   "PyYAML>=6.0",
@@ -33,7 +33,7 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["marinesim*"]
+include = ["albatross*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

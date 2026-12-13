@@ -26,4 +26,4 @@ Describe the actual result or error.
 
 - OS:
 - Python:
-- marinesim version:
+- albatross version:

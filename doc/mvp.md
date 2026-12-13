@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Build the smallest useful version of `marinesim`: a transparent Python library that answers one primary question:
+Build the smallest useful version of `albatross`: a transparent Python library that answers one primary question:
 
 > For a moored instrument deployment, how long can it operate before power or storage becomes the limiting resource?
 
@@ -138,7 +138,7 @@ A small scenario should be readable in roughly 20 lines of Python or one clear c
 ## Proposed Architecture
 
 ```text
-marinesim/
+albatross/
 ├── core/
 │   ├── engine.py       # Fixed-step state transitions and event loop
 │   ├── clock.py        # Mission timeline and recurring schedules
