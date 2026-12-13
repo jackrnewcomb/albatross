@@ -1,0 +1,473 @@
+# Public API and Unit Contract
+
+This document defines the v0.1 public API. It establishes the names, units,
+result shapes, configuration format, and error behavior that the implementation
+and documentation must preserve.
+
+## Stability
+
+The following API is the initial stable surface:
+
+- `marinesim.Scenario`
+- `marinesim.simulate`
+- `marinesim.load_scenario`
+- `marinesim.SimulationResult`
+- `marinesim.ScenarioValidationError`
+
+All names are subject to semantic versioning. The repository should not rename
+or silently reinterpret fields marked as stable in this document.
+
+## Canonical Units
+
+Units are explicit in field names and never inferred from magnitudes.
+Public objects do not perform implicit unit conversion.
+
+| Quantity | Canonical field suffix or name | Canonical unit |
+| --- | --- | --- |
+| Time step | `time_step` | Python `timedelta` or ISO-8601 duration |
+| Timestamp | `timestamp` | timezone-aware Python datetime |
+| Current | `current_a` | amperes |
+| Voltage | `voltage_v` | volts |
+| Capacity | `capacity_ah` | amp-hours |
+| Energy | `_wh` fields | watt-hours |
+| Power | `_w` fields | watts |
+| Storage | `_mb` fields | decimal megabytes |
+| Temperature | `_c` fields | degrees Celsius |
+| Time duration | `_hours`, `_days` fields | hours or days |
+| Data rate | `_mb_per_s` | decimal megabytes per second |
+| Data per sample | `_mb_per_sample` | decimal megabytes |
+
+Decimal units use SI prefixes: 1 GB = 1000 MB and 1 MB = 1000000 bytes.
+This avoids collision with binary KiB/MiB/GiB units.
+
+Users should not need a unit library for v0.1. If a future release adds unit
+objects or conversion helpers, `marinesim` will retain these canonical fields
+and return values in the canonical units unless the caller explicitly requests
+conversion.
+
+## Python Object API
+
+The shortest Python workflow should be:
+
+```python
+import marinesim as ms
+
+scenario = ms.Scenario(
+    name="ctd-example",
+    deployment="2026-04-01T00:00:00Z",
+    scheduled_recovery="2026-05-31T00:00:00Z",
+    time_step="1h",
+    platform=ms.FixedMooring(
+        temperature=ms.ConstantTemperature(8.0),
+    ),
+    battery=ms.Battery(
+        capacity_ah=40.0,
+        nominal_voltage_v=12.0,
+        temperature_derating={8.0: 0.90},
+    ),
+    storage=ms.Storage(capacity_mb=1000.0),
+    payloads=[
+        ms.Payload(
+            name="ctd",
+            states={
+                "idle": ms.PayloadState(
+                    current_a=0.020,
+                    data_mb_per_sample=0.0,
+                ),
+                "active": ms.PayloadState(
+                    current_a=0.250,
+                    data_mb_per_sample=5.0,
+                ),
+            },
+            schedule=ms.IntervalSchedule(
+                interval="1h",
+                active_duration="2m",
+            ),
+        )
+    ],
+)
+
+result = ms.simulate(scenario)
+summary = result.summary()
+timeline = result.to_pandas()
+```
+
+### `Scenario`
+
+```python
+class Scenario:
+    name: str
+    deployment: datetime
+    scheduled_recovery: datetime
+    recovery_delay_days: float = 0.0
+    time_step: timedelta
+    platform: Platform
+    battery: Battery
+    storage: Storage
+    payloads: list[Payload]
+```
+
+`scheduled_recovery` is the nominal recovery time.
+The effective simulation horizon is the later of:
+
+```text
+scheduled_recovery
+scheduled_recovery + recovery_delay_days
+battery_exhaustion
+storage_exhaustion
+```
+
+The engine may stop at the first battery or storage exhaustion event. If no
+exhaustion occurs, it must continue through the scheduled recovery plus delay.
+
+For the MVP, `recovery_delay_days` is a fixed delay and does not change the
+mission end timestamp in place of a separate recovery timestamp.
+The scheduled recovery and fixed delay are both preserved in the result.
+
+### `FixedMooring`
+
+```python
+class FixedMooring:
+    temperature: TemperatureSource
+```
+
+V0.1 supports only `FixedMooring`. Motion and hydrodynamics are out of scope.
+
+### `ConstantTemperature`
+
+```python
+class ConstantTemperature:
+    temperature_c: float
+```
+
+### `TemperatureSeries`
+
+```python
+class TemperatureSeries:
+    timestamps: list[datetime]
+    temperature_c: list[float]
+```
+
+Values between observations are linearly interpolated. Values before the first
+observation or after the last observation use the nearest observation.
+This extrapolation rule must be documented in the returned result metadata.
+
+### `Battery`
+
+```python
+class Battery:
+    capacity_ah: float
+    nominal_voltage_v: float
+    temperature_derating: dict[float, float]
+    self_discharge_per_day: float = 0.0
+```
+
+Temperature derating maps a Celsius value to a capacity multiplier.
+At temperatures between exact keys, the engine linearly interpolates.
+Below or above the configured range, it uses the nearest endpoint.
+
+`self_discharge_per_day` is interpreted as a fraction of usable capacity per day.
+It is only included in v0.1 if validated with tests and explicitly documented.
+
+### `Storage`
+
+```python
+class Storage:
+    capacity_mb: float
+    discard_overflow: bool = False
+```
+
+When `discard_overflow=False`, data production stops at capacity and the storage
+exhaustion event is recorded. When `True`, new data is counted as discarded only
+after storage is full; this behavior is outside the initial acceptance examples
+and remains optional for v0.1.
+
+### `PayloadState`
+
+```python
+class PayloadState:
+    current_a: float
+    data_mb_per_s: float = 0.0
+    data_mb_per_sample: float = 0.0
+```
+
+A payload state must define at least one of `data_mb_per_s` or
+`data_mb_per_sample`, although both may be zero for idle or sleep states.
+The engine rejects simultaneous positive data rates and sample data unless the
+configuration explicitly sets `combine_data=True`.
+
+No data or current value may be negative.
+
+### `IntervalSchedule`
+
+```python
+class IntervalSchedule:
+    interval: timedelta
+    startup_duration: timedelta = timedelta(0)
+    active_duration: timedelta
+    startup_state: str = "startup"
+    active_state: str = "active"
+    idle_state: str = "idle"
+```
+
+The schedule allocates each time step from:
+
+```text
+startup + active + remaining interval time
+```
+
+In v0.1, the exact fixed-step duration takes precedence over state transitions
+that do not align with the configured time step. Both examples must therefore
+partition complete 1-hour steps.
+
+Startup duration, active duration, and interval must satisfy:
+
+```text
+startup_duration + active_duration <= interval
+```
+
+Schedule intervals and durations are stored as Python `timedelta` values after
+YAML/ISO-8601 parsing.
+
+### `Payload`
+
+```python
+class Payload:
+    name: str
+    states: dict[str, PayloadState]
+    schedule: IntervalSchedule
+```
+
+Each payload schedule must use state names defined in `states`.
+
+## YAML/JSON Configuration
+
+YAML and JSON use the same field names and units as Python objects.
+The JSON and YAML loaders must accept durations in ISO-8601 strings:
+
+```yaml
+time_step: "1h"
+deployment: "2026-01-01T00:00:00Z"
+scheduled_recovery: "2026-01-31T00:00:00Z"
+recovery_delay_days: 3
+```
+
+V0.1 supports the duration forms `Nms`, `Ns`, `Nm`, `Nh`, and `Nd`.
+Timestamps must include timezone information. Naive timestamps are rejected.
+
+The loader returns a `Scenario` rather than an intermediate dictionary:
+
+```python
+scenario = ms.load_scenario("scenario.yaml")
+scenario = ms.load_scenario("scenario.json")
+```
+
+Example configuration should use:
+
+```yaml
+name: ctd-example
+time_step: "1h"
+deployment: "2026-04-01T00:00:00Z"
+scheduled_recovery: "2026-05-31T00:00:00Z"
+recovery_delay_days: 0
+
+platform:
+  type: fixed_mooring
+  temperature:
+    type: constant
+    temperature_c: 8
+
+battery:
+  capacity_ah: 40
+  nominal_voltage_v: 12
+  temperature_derating:
+    "8": 0.90
+  self_discharge_per_day: 0
+
+storage:
+  capacity_mb: 1000
+  discard_overflow: false
+
+payloads:
+  - name: ctd
+    states:
+      idle:
+        current_a: 0.020
+        data_mb_per_sample: 0
+      active:
+        current_a: 0.250
+        data_mb_per_sample: 5
+    schedule:
+      interval: "1h"
+      startup_duration: "0m"
+      active_duration: "2m"
+```
+
+Unknown fields are rejected rather than ignored.
+YAML duplicate keys are rejected.
+
+## Simulation Entry Points
+
+```python
+def simulate(scenario: Scenario) -> SimulationResult:
+    ...
+
+def load_scenario(path: str | pathlib.Path) -> Scenario:
+    ...
+
+def load_scenarios(path: str | pathlib.Path) -> list[Scenario]:
+    ...
+```
+
+`simulate` returns a complete result even if a limit is reached.
+It never raises for expected mission exhaustion.
+
+## `SimulationResult`
+
+The stable summary interface is:
+
+```python
+class SimulationResult:
+    def summary(self) -> dict:
+        ...
+
+    def to_pandas(self) -> pandas.DataFrame:
+        ...
+
+    def to_xarray(self) -> xarray.Dataset:
+        ...
+```
+
+`summary()` must contain:
+
+```python
+{
+    "scenario_name": str,
+    "deployment": datetime,
+    "scheduled_recovery": datetime,
+    "effective_recovery": datetime,
+    "first_limiting_resource": "battery" | "storage" | None,
+    "battery_exhaustion": datetime | None,
+    "storage_exhaustion": datetime | None,
+    "usable_capacity_wh": float,
+    "battery_remaining_wh": float,
+    "battery_remaining_percent": float,
+    "storage_remaining_mb": float,
+    "storage_used_mb": float,
+    "storage_remaining_percent": float,
+    "recovery_margin_days": float,
+    "survives_recovery": bool,
+}
+```
+
+`recovery_margin_days` is:
+
+```text
+(battery_or_storage_exhaustion - effective_recovery) / 1 day
+```
+
+For a mission with no exhaustion, it is the time between effective recovery
+and the final simulated timestamp. `survives_recovery` is `True` only when both
+battery and storage are above zero at effective recovery.
+
+## Timeline
+
+`to_pandas()` returns one row for every fixed time step:
+
+| Column | Unit |
+| --- | --- |
+| `timestamp` | timezone-aware datetime |
+| `battery_remaining_wh` | Wh |
+| `battery_remaining_percent` | percent |
+| `storage_remaining_mb` | MB |
+| `storage_used_mb` | MB |
+| `storage_remaining_percent` | percent |
+| `power_w` | W |
+| `temperature_c` | C |
+| `payload_state` | string or payload-state JSON-like value |
+| `data_produced_mb` | MB |
+| `battery_exhaustion` | boolean |
+| `storage_exhaustion` | boolean |
+| `recovery_marker` | boolean |
+
+The row at a limit represents the step in which the limit occurred.
+The timestamp index should be the `timestamp` column for pandas and a
+`timestamp` coordinate for xarray.
+
+`to_xarray()` contains the same values in a `timestamp`-dimensioned dataset.
+The library is not required to create a multi-payload dimension in v0.1,
+but the result should preserve payload state and data totals independently.
+
+## Scenario Sweeps
+
+V0.1 should expose:
+
+```python
+def sweep(
+    base: Scenario,
+    *,  # override values with names matching public fields
+    **parameter_sets: list,
+) -> list[SimulationResult]:
+    ...
+```
+
+The MVP only requires explicit scalar sweep keys. Nested keys may use dot
+notation, for example:
+
+```python
+results = ms.sweep(
+    base_scenario,
+    battery__capacity_ah=[40.0, 50.0, 60.0],
+    payloads=[...],  # extension via the complete payload list
+)
+```
+
+The implementation may return a result list and a helper for pandas/xarray
+conversion instead of requiring a custom sweep container.
+
+## Validation and Exceptions
+
+`ScenarioValidationError` should include:
+
+- configuration field name;
+- stable machine-readable code;
+- human-readable explanation;
+- the closest valid alternative when practical.
+
+Examples:
+
+```text
+battery.capacity_ah must be greater than zero
+payloads[0].schedule.interval must be at least one time step
+payloads[0].states.active.current_a must not be negative
+deployment must be timezone-aware
+storage.capacity_mb must be greater than zero
+```
+
+Validation happens at object construction and again at `load_scenario`.
+The engine must validate before the mission timeline is created.
+
+The following situations are exceptions:
+
+- malformed configuration;
+- unknown fields;
+- invalid duration or timestamp;
+- missing required state or schedule fields;
+- overlapping or incompatible payload schedules;
+- a time step that cannot divide the mission timeline;
+- temperatures outside finite ranges.
+
+Battery and storage exhaustion are data in the result, not exceptions.
+
+## Compatibility Rule
+
+The public API must make it difficult to accidentally mix units.
+Consequently:
+
+- public capacity fields use Ah;
+- public energy fields use Wh;
+- public power fields use W;
+- public storage fields use MB;
+- public temperature fields use C;
+- public data fields use MB or MB/s;
+- public schedule fields use timedelta or approved duration strings.

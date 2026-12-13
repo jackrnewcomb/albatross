@@ -1,0 +1,82 @@
+# marinesim
+
+`marinesim` is an open-source Python library for estimating marine deployment
+endurance and resource margins.
+
+The MVP answers a focused question: for a fixed moored instrument deployment,
+how long can the system operate before battery or storage becomes the limiting
+resource?
+
+## MVP scope
+
+- fixed and moored platforms;
+- coulomb-counting battery estimates;
+- temperature capacity multipliers;
+- payload duty cycles;
+- battery and storage exhaustion;
+- fixed recovery delays;
+- deterministic scenario sweeps;
+- YAML/JSON and Python configuration;
+- pandas and xarray result export.
+
+Gliders, vessel routing, probabilistic weather, hydrodynamics, and ecological
+data-yield forecasts are future charter goals rather than MVP features.
+
+## Installation
+
+Until the first package release:
+
+```bash
+python -m pip install -e ".[dev]"
+```
+
+For the published package:
+
+```bash
+python -m pip install marinesim
+```
+
+## Quick start
+
+```python
+import marinesim as ms
+
+scenario = ms.load_scenario("scenario.yaml")
+result = ms.simulate(scenario)
+
+print(result.summary())
+result.to_pandas().head()
+```
+
+## Documentation
+
+- [Product charter](doc/charter.md)
+- [MVP specification](doc/mvp.md)
+- [Worked scenarios](doc/scenarios.md)
+- [Public API](doc/public-api.md)
+- [Validation plan](doc/validation-plan.md)
+- [Architecture decisions](doc/adr/)
+
+## Important limitations
+
+V0.1 battery results are estimates based on declared capacity, temperature
+derating, and duty-cycle assumptions. They are not measured state-of-charge
+predictions or a substitute for manufacturer discharge testing.
+
+The v0.1 recovery margin is based on a fixed delay. It does not model weather
+probability, vessel availability, transit, route safety, or operations cost.
+
+## Development status
+
+The repository currently contains the product and MVP specifications. Code
+implementation begins against the acceptance cases in
+[doc/validation-plan.md](doc/validation-plan.md).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions should include tests or
+executable examples for numerical, API, and configuration changes.
+
+## License
+
+`marinesim` is licensed under the MIT License. See [LICENSE](LICENSE).
