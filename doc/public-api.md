@@ -482,7 +482,7 @@ maximum = summary["maximum"]
 Install matplotlib support with:
 
 ```bash
-python -m pip install "albatross[plotting]"
+python -m pip install "albatross-marine[plotting]"
 ```
 
 The plotting functions import matplotlib only when called. Importing

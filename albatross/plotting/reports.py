@@ -10,7 +10,7 @@ def _axes(ax: Any | None, title: str, ylabel: str) -> Any:
         import matplotlib.pyplot as plt
     except ImportError as exc:
         raise ImportError(
-            "Matplotlib is required for plotting; install 'albatross[plotting]'"
+            "Matplotlib is required for plotting; install 'albatross-marine[plotting]'"
         ) from exc
 
     if ax is None:

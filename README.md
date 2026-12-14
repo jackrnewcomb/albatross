@@ -26,22 +26,22 @@ data-yield forecasts are future charter goals rather than MVP features.
 
 ## Installation
 
-Until the first package release:
+Install the published distribution:
 
 ```bash
-python -m pip install -e ".[dev]"
-```
-
-For the published package:
-
-```bash
-python -m pip install albatross
+python -m pip install albatross-marine
 ```
 
 For optional plotting helpers:
 
 ```bash
-python -m pip install "albatross[plotting]"
+python -m pip install "albatross-marine[plotting]"
+```
+
+For development from a source checkout:
+
+```bash
+python -m pip install -e ".[dev]"
 ```
 
 ## Quick start

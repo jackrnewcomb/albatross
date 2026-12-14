@@ -8,7 +8,7 @@ import albatross
 
 
 def test_package_version() -> None:
-    assert albatross.__version__ == "0.2.0"
+    assert albatross.__version__ == "0.2.1"
 
 
 def make_scenario() -> albatross.Scenario:
@@ -797,7 +797,7 @@ def test_plot_helpers_report_missing_optional_dependency(monkeypatch: pytest.Mon
         return original_import(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", import_without_matplotlib)
-    with pytest.raises(ImportError, match=r"install 'albatross\[plotting\]'"):
+    with pytest.raises(ImportError, match=r"install 'albatross-marine\[plotting\]'"):
         albatross.plot_battery(albatross.simulate(make_scenario()))
 
 

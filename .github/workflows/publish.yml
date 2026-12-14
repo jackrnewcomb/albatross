@@ -31,7 +31,11 @@ jobs:
           ref = os.environ["GITHUB_REF_NAME"]
           tag_version = ref.removeprefix("v")
           with open("pyproject.toml", "rb") as stream:
-              project_version = tomllib.load(stream)["project"]["version"]
+              project = tomllib.load(stream)["project"]
+              project_name = project["name"]
+              project_version = project["version"]
+          if project_name != "albatross-marine":
+              raise SystemExit(f"unexpected distribution name: {project_name}")
           with open("albatross/__init__.py", encoding="utf-8") as stream:
               module_version = re.search(r'__version__ = "([^"]+)"', stream.read()).group(1)
           if len({tag_version, project_version, module_version}) != 1:

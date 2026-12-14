@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.2.1
+
+### Fixed
+
+- Renamed the PyPI distribution to `albatross-marine` because the `albatross`
+  distribution name belongs to an unrelated project. The Python import remains
+  `albatross`.
+- Updated installation instructions and optional plotting dependency guidance
+  to use the new distribution name.
+
 ## 0.2.0
 
 ### Changed

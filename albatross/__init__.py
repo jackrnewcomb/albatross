@@ -18,7 +18,7 @@ from .plotting import plot_battery, plot_recovery_margin, plot_storage
 from .results import SimulationResult
 from .sweep import summarize_sweep, sweep
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 __all__ = [
     "Battery",
