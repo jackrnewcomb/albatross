@@ -13,6 +13,11 @@ The following API is the initial stable surface:
 - `albatross.load_scenario`
 - `albatross.SimulationResult`
 - `albatross.ScenarioValidationError`
+- `albatross.sweep`
+- `albatross.summarize_sweep`
+- `albatross.plot_battery`
+- `albatross.plot_storage`
+- `albatross.plot_recovery_margin`
 
 All names are subject to semantic versioning. The repository should not rename
 or silently reinterpret fields marked as stable in this document.
@@ -451,6 +456,46 @@ Unknown paths, overlapping paths, non-list values, and empty dimensions raise
 
 The implementation may return a result list and a helper for pandas/xarray
 conversion instead of requiring a custom sweep container.
+
+`summarize_sweep(base, results)` returns a dictionary with `minimum`,
+`nominal`, and `maximum` summary dictionaries. The nominal is a new simulation
+of `base`; the minimum and maximum are selected from `results` by lowest and
+highest `recovery_margin_days`. Ties are resolved by scenario name in
+ascending order. An empty or invalid result list raises
+`ScenarioValidationError`.
+
+```python
+results = ms.sweep(
+    base_scenario,
+    battery__capacity_ah=[40.0, 50.0, 60.0],
+)
+summary = ms.summarize_sweep(base_scenario, results)
+minimum = summary["minimum"]
+nominal = summary["nominal"]
+maximum = summary["maximum"]
+```
+
+## Optional Plotting
+
+Install matplotlib support with:
+
+```bash
+python -m pip install "albatross[plotting]"
+```
+
+The plotting functions import matplotlib only when called. Importing
+`albatross` and using the simulation API do not require the plotting extra.
+Each function accepts an optional matplotlib axes object and returns the axes:
+
+```python
+battery_axes = ms.plot_battery(result)
+storage_axes = ms.plot_storage(result)
+margin_axes = ms.plot_recovery_margin(result)
+```
+
+Battery and storage plots show remaining Wh and MB over time, respectively,
+with a vertical exhaustion marker when applicable. The recovery-margin plot
+shows the scenario's margin in days relative to a zero-day reference.
 
 ## Validation and Exceptions
 

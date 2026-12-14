@@ -660,3 +660,89 @@ def test_sweep_rejects_overlapping_parameter_paths() -> None:
             battery=[albatross.Battery(40.0, 12.0, {8.0: 0.9})],
             battery__capacity_ah=[50.0],
         )
+
+
+def test_summarize_sweep_uses_base_as_nominal_and_margin_extremes() -> None:
+    base = _constant_load_scenario(battery_capacity_ah=10.0)
+    results = albatross.sweep(base, battery__capacity_ah=[1.0, 2.0, 3.0])
+
+    summary = albatross.summarize_sweep(base, results)
+
+    assert summary["minimum"]["scenario_name"].endswith("battery.capacity_ah=1.0]")
+    assert summary["nominal"]["scenario_name"] == "constant-load"
+    assert summary["maximum"]["scenario_name"].endswith("battery.capacity_ah=3.0]")
+    assert summary["minimum"]["recovery_margin_days"] < summary["maximum"]["recovery_margin_days"]
+
+
+def test_summarize_sweep_rejects_empty_results() -> None:
+    with pytest.raises(
+        albatross.ScenarioValidationError,
+        match=r"\[SWEEP_RESULTS_INVALID\]",
+    ):
+        albatross.summarize_sweep(make_scenario(), [])
+
+
+def test_plot_helpers_report_missing_optional_dependency(monkeypatch: pytest.MonkeyPatch) -> None:
+    import builtins
+
+    original_import = builtins.__import__
+
+    def import_without_matplotlib(name: str, *args: object, **kwargs: object) -> object:
+        if name.startswith("matplotlib"):
+            raise ImportError("matplotlib blocked for test")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", import_without_matplotlib)
+    with pytest.raises(ImportError, match=r"install 'albatross\[plotting\]'"):
+        albatross.plot_battery(albatross.simulate(make_scenario()))
+
+
+def test_importing_package_does_not_require_matplotlib() -> None:
+    import subprocess
+    import sys
+
+    code = (
+        "import builtins\n"
+        "original_import = builtins.__import__\n"
+        "def blocked_import(name, *args, **kwargs):\n"
+        "    if name.startswith('matplotlib'):\n"
+        "        raise ImportError('matplotlib blocked for test')\n"
+        "    return original_import(name, *args, **kwargs)\n"
+        "builtins.__import__ = blocked_import\n"
+        "import albatross\n"
+    )
+    subprocess.run(
+        [sys.executable, "-c", code],
+        check=True,
+        cwd=Path(__file__).resolve().parents[1],
+    )
+
+
+def test_plot_helpers_render_result_data_and_return_axes() -> None:
+    import matplotlib.pyplot as plt
+
+    result = albatross.simulate(_constant_load_scenario(battery_capacity_ah=1.0))
+    figure, axes = plt.subplots(1, 3)
+    try:
+        battery_axes = albatross.plot_battery(result, ax=axes[0])
+        storage_axes = albatross.plot_storage(result, ax=axes[1])
+        margin_axes = albatross.plot_recovery_margin(result, ax=axes[2])
+
+        assert battery_axes is axes[0]
+        assert battery_axes.get_ylabel() == "Battery remaining (Wh)"
+        assert list(battery_axes.lines[0].get_ydata()) == pytest.approx(
+            [record.battery_remaining_wh for record in result.timeline]
+        )
+        assert storage_axes is axes[1]
+        assert storage_axes.get_ylabel() == "Storage remaining (MB)"
+        assert list(storage_axes.lines[0].get_ydata()) == pytest.approx(
+            [record.storage_remaining_mb for record in result.timeline]
+        )
+        assert margin_axes is axes[2]
+        assert margin_axes.get_xlabel() == "Recovery margin (days)"
+        assert margin_axes.patches[0].get_width() == pytest.approx(result.recovery_margin_days)
+        new_axes = albatross.plot_recovery_margin(result)
+        assert new_axes.figure is not None
+        plt.close(new_axes.figure)
+    finally:
+        plt.close(figure)

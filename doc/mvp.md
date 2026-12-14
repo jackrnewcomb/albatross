@@ -40,7 +40,7 @@ The library must support these workflows:
 
 5. **Sweep scenario assumptions**
    - A user varies battery capacity, duty cycle, temperature, or recovery delay.
-   - The library returns reproducible scenario summaries and failure diagnostics.
+   - The library returns reproducible scenario results and minimum/nominal/maximum recovery-margin summaries.
 
 ## MVP Scope
 
@@ -135,23 +135,16 @@ The library should provide:
 
 A small scenario should be readable in roughly 20 lines of Python or one clear configuration file.
 
-## Proposed Architecture
+## v0.1 Package Layout
 
 ```text
 albatross/
-├── core/
-│   ├── engine.py       # Fixed-step state transitions and event loop
-│   ├── clock.py        # Mission timeline and recurring schedules
-│   └── results.py      # Time-series output and failure summaries
-├── models/
-│   ├── power.py        # Coulomb counting and temperature derating
-│   ├── storage.py      # Storage production and capacity limits
-│   ├── payload.py      # Payload state and duty-cycle models
-│   └── scenario.py     # Scenario composition and validation
-├── environment/
-│   └── forcing.py      # Scalar and time-series temperature interpolation
-├── io/
-│   └── config.py       # YAML/JSON loading and validation
+├── __init__.py         # Public API
+├── config.py           # YAML/JSON loading and validation
+├── engine.py           # Fixed-step state transitions and event loop
+├── models.py           # Scenario, battery, storage, and payload models
+├── results.py          # Time-series output and failure summaries
+├── sweep.py            # Cartesian scenario sweeps and summaries
 └── plotting/
     └── reports.py      # Optional battery, storage, and margin plots
 ```
@@ -181,11 +174,9 @@ The same core result should be usable by both a notebook and a plotting/reportin
 
 The MVP should support parameter sweeps with:
 
-- cartesian or explicit scenario lists;
-- fixed seeds only where stochastic behavior is deliberately introduced;
+- deterministic Cartesian parameter sets;
 - scenario names and input assumptions in output;
-- export to pandas and xarray;
-- summaries for minimum, nominal, and maximum configured assumptions.
+- minimum, nominal, and maximum recovery-margin summaries, where nominal is a simulation of the base scenario and the extrema are selected from sweep results.
 
 Probabilistic weather, sensor-event detection, and uncertain battery distributions are planned enhancements rather than v0.1 requirements.
 
@@ -202,7 +193,9 @@ The MVP is complete when it can:
 7. report and export the first limiting resource;
 8. produce a battery/storage timeline and recovery-margin summary;
 9. pass tested examples for energy-only, storage-only, temperature, and recovery-delay cases;
-10. reproduce the same output for the same input.
+10. reproduce the same output for the same input;
+11. summarize a sweep using the base scenario as nominal and the lowest/highest recovery margin as its extrema;
+12. provide battery, storage, and recovery-margin plotting helpers without requiring matplotlib for non-plotting use.
 
 The documentation should include worked examples for:
 

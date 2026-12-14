@@ -174,3 +174,42 @@ def sweep(base: Scenario, **parameter_sets: list[Any]) -> list[SimulationResult]
         results.append(result)
 
     return results
+
+
+def summarize_sweep(
+    base: Scenario,
+    results: list[SimulationResult],
+) -> dict[str, dict[str, Any]]:
+    """Return minimum, base-case nominal, and maximum recovery-margin summaries."""
+    if not isinstance(base, Scenario):
+        raise ScenarioValidationError(
+            "base",
+            "CONFIG_TYPE_INVALID",
+            "must be a Scenario",
+        )
+    if not isinstance(results, list) or not results:
+        raise ScenarioValidationError(
+            "results",
+            "SWEEP_RESULTS_INVALID",
+            "must be a non-empty list of SimulationResult objects",
+        )
+    if not all(isinstance(result, SimulationResult) for result in results):
+        raise ScenarioValidationError(
+            "results",
+            "SWEEP_RESULTS_INVALID",
+            "must contain only SimulationResult objects",
+        )
+
+    minimum_result = min(
+        results,
+        key=lambda result: (result.recovery_margin_days, result.scenario_name),
+    )
+    maximum_result = min(
+        results,
+        key=lambda result: (-result.recovery_margin_days, result.scenario_name),
+    )
+    return {
+        "minimum": minimum_result.summary(),
+        "nominal": simulate(base).summary(),
+        "maximum": maximum_result.summary(),
+    }

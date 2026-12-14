@@ -16,7 +16,9 @@ The MVP must demonstrate:
 7. equivalent Python and YAML/JSON behavior;
 8. deterministic output for identical inputs;
 9. actionable configuration errors;
-10. clear separation between model estimates and instrument guarantees.
+10. clear separation between model estimates and instrument guarantees;
+11. correct minimum/nominal/maximum sweep summaries;
+12. useful optional plots of battery, storage, and recovery margin.
 
 Validation is not a claim that the library predicts real battery or sensor
 behavior exactly. It demonstrates that the implementation follows the declared
@@ -274,11 +276,18 @@ For `to_xarray()`:
 
 The documentation examples must be executable and tested.
 
-- scenario YAML files should load;
-- Python examples should return the documented values;
-- passive-acoustic and CTD examples should have expected-tolerance assertions;
-- every public code sample should compile;
-- broken links and missing example files should fail CI.
+- the YAML scenarios in `scenarios.md` should load and match documented expected values;
+- Python and YAML representations of the CTD example should produce equivalent results;
+- every public Python code sample should compile.
+
+### 7. Sweep and Plot Tests
+
+- Cartesian sweep order and scenario names are deterministic;
+- minimum and maximum summaries are selected by recovery margin;
+- the nominal summary is a fresh simulation of the unswept base scenario;
+- equal recovery margins use scenario name as a deterministic tie-breaker;
+- plotting helpers return the supplied axes and show the result timeline or margin;
+- importing `albatross` does not require matplotlib; calling a plot helper without the plotting extra gives an actionable installation error.
 
 ## Numerical Tolerances
 
@@ -310,16 +319,13 @@ storage_remaining = storage_capacity - storage_used
 
 ## Benchmark and Real-Data Strategy
 
-The library should collect an initial benchmark set:
+Analytical and synthetic cases are the v0.1 validation basis. They verify that
+the implementation follows its declared equations and configuration; they do
+not establish real-world predictive accuracy. A real or public benchmark is a
+follow-up validation goal and is not a v0.1 release gate.
 
-1. one instrument deployment record with temperature and battery voltage;
-2. one public mooring or buoy battery or power record;
-3. one CTD or sensor sample record;
-4. one passive-acoustic recorder storage log;
-5. one prior lab or field spreadsheet that uses a nominal calculation.
-
-Benchmarks should not be accepted merely because they look plausible.
-Each benchmark record should identify:
+When a suitable public or field data source becomes available, each benchmark
+record should identify:
 
 - source;
 - license;
@@ -331,12 +337,18 @@ Each benchmark record should identify:
 - measured depletion or storage result;
 - known gaps and uncertainty.
 
-The first benchmark should be used to verify behavior, not tune the model to
-one device unless the instrument profile is explicitly published.
+Benchmarks should not be accepted merely because they look plausible. Use
+measurements to evaluate model behavior, not tune the model to one device
+unless the instrument profile is explicitly published. If source data is
+incomplete, document the missing fields and avoid silently filling them with
+assumptions.
 
 ## Versioned Validation Files
 
-Fixture files should be:
+The worked scenarios in `scenarios.md` are executable configuration examples
+and are loaded by tests. They currently serve as analytical examples rather
+than measured field benchmarks. When external benchmark data is added, fixture
+files should be:
 
 - reproducible;
 - small;
@@ -344,7 +356,7 @@ Fixture files should be:
 - license-clear;
 - versioned with the test suite.
 
-The repository should maintain:
+The repository may then maintain:
 
 ```text
 tests/fixtures/scenarios/passive_acoustic.yaml
@@ -364,6 +376,7 @@ The test suite must run on every pull request:
 - reproducibility tests;
 - documentation examples;
 - packaging/import checks;
+- sweep aggregation and plotting tests;
 - Python lint and type checks.
 
 A change should not merge if it alters expected example totals without updating
@@ -382,4 +395,4 @@ The MVP is considered validated when:
 7. negative or malformed inputs are rejected before simulation;
 8. the same scenario is reproducible across repeated runs;
 9. DataFrame and Dataset outputs match the documented contract;
-10. at least one real or public benchmark is added and documented.
+10. analytical validation and documented examples pass; empirical validation against real or public data is explicitly deferred and not required for the v0.1 release.

@@ -22,6 +22,9 @@ dataframes = [
   "pandas>=2.0",
   "xarray>=2023.1",
 ]
+plotting = [
+  "matplotlib>=3.7",
+]
 dev = [
   "pre-commit>=3.7",
   "pytest>=8.0",
@@ -31,6 +34,7 @@ dev = [
   "build>=1.2",
   "pandas>=2.0",
   "xarray>=2023.1",
+  "matplotlib>=3.7",
 ]
 
 [tool.setuptools.packages.find]

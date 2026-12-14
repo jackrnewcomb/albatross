@@ -14,8 +14,9 @@ from .models import (
     Storage,
     TemperatureSeries,
 )
+from .plotting import plot_battery, plot_recovery_margin, plot_storage
 from .results import SimulationResult
-from .sweep import sweep
+from .sweep import summarize_sweep, sweep
 
 __version__ = "0.1.0"
 
@@ -35,4 +36,8 @@ __all__ = [
     "load_scenario",
     "load_scenarios",
     "sweep",
+    "summarize_sweep",
+    "plot_battery",
+    "plot_storage",
+    "plot_recovery_margin",
 ]

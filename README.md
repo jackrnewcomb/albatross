@@ -16,6 +16,8 @@ resource?
 - battery and storage exhaustion;
 - fixed recovery delays;
 - deterministic scenario sweeps;
+- minimum/nominal/maximum recovery-margin summaries;
+- optional battery, storage, and recovery-margin plots;
 - YAML/JSON and Python configuration;
 - pandas and xarray result export.
 
@@ -34,6 +36,12 @@ For the published package:
 
 ```bash
 python -m pip install albatross
+```
+
+For optional plotting helpers:
+
+```bash
+python -m pip install "albatross[plotting]"
 ```
 
 ## Quick start
@@ -68,9 +76,10 @@ probability, vessel availability, transit, route safety, or operations cost.
 
 ## Development status
 
-The repository currently contains the product and MVP specifications. Code
-implementation begins against the acceptance cases in
-[doc/validation-plan.md](doc/validation-plan.md).
+The v0.1 implementation and analytical test suite are in place. Empirical
+validation against a real deployment or public benchmark remains follow-up
+work; current results verify the declared model and assumptions, not
+real-world predictive accuracy. See the [validation plan](doc/validation-plan.md).
 
 ## Contributing
 
