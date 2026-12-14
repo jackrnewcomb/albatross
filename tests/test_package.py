@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -366,6 +367,108 @@ payloads:
       startup_duration: "0m"
       active_duration: "2m"
 """
+
+
+def documented_yaml_scenarios(tmp_path: Path) -> list[albatross.Scenario]:
+    documentation = Path(__file__).resolve().parents[1] / "doc" / "scenarios.md"
+    text = documentation.read_text(encoding="utf-8")
+    yaml_examples = re.findall(r"```yaml\s*\n(.*?)\n```", text, flags=re.DOTALL)
+    if len(yaml_examples) != 2:
+        raise AssertionError(f"expected 2 documented scenario examples, found {len(yaml_examples)}")
+
+    scenarios = []
+    for index, yaml_text in enumerate(yaml_examples):
+        path = tmp_path / f"documented-scenario-{index}.yaml"
+        path.write_text(yaml_text, encoding="utf-8")
+        scenarios.append(albatross.load_scenario(path))
+    return scenarios
+
+
+def make_documented_ctd_scenario() -> albatross.Scenario:
+    return albatross.Scenario(
+        name="ctd-recovery-delay",
+        deployment=datetime(2026, 4, 1, tzinfo=timezone.utc),
+        scheduled_recovery=datetime(2026, 5, 31, tzinfo=timezone.utc),
+        time_step=timedelta(hours=1),
+        platform=albatross.FixedMooring(temperature=albatross.ConstantTemperature(8.0)),
+        battery=albatross.Battery(
+            capacity_ah=40.0,
+            nominal_voltage_v=12.0,
+            temperature_derating={8.0: 0.90},
+        ),
+        storage=albatross.Storage(capacity_mb=1000.0),
+        payloads=[
+            albatross.Payload(
+                name="ctd",
+                states={
+                    "idle": albatross.PayloadState(
+                        current_a=0.020,
+                        data_mb_per_sample=0.0,
+                    ),
+                    "active": albatross.PayloadState(
+                        current_a=0.250,
+                        data_mb_per_sample=5.0,
+                    ),
+                },
+                schedule=albatross.IntervalSchedule(
+                    interval=timedelta(hours=1),
+                    startup_duration=timedelta(0),
+                    active_duration=timedelta(minutes=2),
+                ),
+            )
+        ],
+    )
+
+
+def test_documented_yaml_scenarios_load_and_match_expected_results(
+    tmp_path: Path,
+) -> None:
+    passive, ctd = documented_yaml_scenarios(tmp_path)
+    passive_summary = albatross.simulate(passive).summary()
+    ctd_summary = albatross.simulate(ctd).summary()
+
+    assert passive_summary["usable_capacity_wh"] == pytest.approx(960.0)
+    assert passive_summary["storage_exhaustion"] == datetime(2026, 1, 2, 11, tzinfo=timezone.utc)
+    assert passive_summary["first_limiting_resource"] == "storage"
+    assert ctd_summary["usable_capacity_wh"] == pytest.approx(432.0)
+    assert ctd_summary["storage_exhaustion"] == datetime(2026, 4, 9, 8, tzinfo=timezone.utc)
+    assert ctd_summary["first_limiting_resource"] == "storage"
+
+
+def test_python_and_documented_yaml_ctd_are_reproducible_and_equivalent(
+    tmp_path: Path,
+) -> None:
+    _, yaml_scenario = documented_yaml_scenarios(tmp_path)
+    second_yaml_scenario = documented_yaml_scenarios(tmp_path)[1]
+    python_scenario = make_documented_ctd_scenario()
+    yaml_result = albatross.simulate(yaml_scenario)
+    repeated_object_result = albatross.simulate(yaml_scenario)
+    reloaded_yaml_result = albatross.simulate(second_yaml_scenario)
+    python_result = albatross.simulate(python_scenario)
+
+    assert python_scenario == yaml_scenario
+    assert yaml_result.summary() == repeated_object_result.summary()
+    assert yaml_result.timeline == repeated_object_result.timeline
+    assert yaml_result.to_pandas().equals(repeated_object_result.to_pandas())
+    assert yaml_result.to_xarray().identical(repeated_object_result.to_xarray())
+    assert yaml_result.summary() == reloaded_yaml_result.summary()
+    assert yaml_result.timeline == reloaded_yaml_result.timeline
+    assert yaml_result.to_pandas().equals(reloaded_yaml_result.to_pandas())
+    assert yaml_result.to_xarray().identical(reloaded_yaml_result.to_xarray())
+    assert python_result.summary() == yaml_result.summary()
+    assert python_result.timeline == yaml_result.timeline
+    assert python_result.to_pandas().equals(yaml_result.to_pandas())
+    assert python_result.to_xarray().identical(yaml_result.to_xarray())
+
+
+def test_public_api_python_examples_compile() -> None:
+    documentation = Path(__file__).resolve().parents[1] / "doc" / "public-api.md"
+    text = documentation.read_text(encoding="utf-8")
+    python_examples = re.findall(r"```python\s*\n(.*?)\n```", text, flags=re.DOTALL)
+
+    assert python_examples
+    for example in python_examples:
+        compile(example, str(documentation), "exec")
 
 
 def test_load_yaml_scenario(tmp_path: Path) -> None:

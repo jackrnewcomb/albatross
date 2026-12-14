@@ -24,8 +24,8 @@ Public objects do not perform implicit unit conversion.
 
 | Quantity | Canonical field suffix or name | Canonical unit |
 | --- | --- | --- |
-| Time step | `time_step` | Python `timedelta` or ISO-8601 duration |
-| Timestamp | `timestamp` | timezone-aware Python datetime |
+| Time step | `time_step` | Python `timedelta`; ISO-8601 duration in YAML/JSON |
+| Timestamp | `timestamp` | timezone-aware Python datetime; ISO-8601 string in YAML/JSON |
 | Current | `current_a` | amperes |
 | Voltage | `voltage_v` | volts |
 | Capacity | `capacity_ah` | amp-hours |
@@ -45,18 +45,23 @@ objects or conversion helpers, `albatross` will retain these canonical fields
 and return values in the canonical units unless the caller explicitly requests
 conversion.
 
+Python object constructors require `datetime` and `timedelta` values. ISO-8601
+strings are parsed by the YAML/JSON loaders, not by the object constructors.
+
 ## Python Object API
 
 The shortest Python workflow should be:
 
 ```python
+from datetime import datetime, timedelta, timezone
+
 import albatross as ms
 
 scenario = ms.Scenario(
     name="ctd-example",
-    deployment="2026-04-01T00:00:00Z",
-    scheduled_recovery="2026-05-31T00:00:00Z",
-    time_step="1h",
+    deployment=datetime(2026, 4, 1, tzinfo=timezone.utc),
+    scheduled_recovery=datetime(2026, 5, 31, tzinfo=timezone.utc),
+    time_step=timedelta(hours=1),
     platform=ms.FixedMooring(
         temperature=ms.ConstantTemperature(8.0),
     ),
@@ -80,8 +85,8 @@ scenario = ms.Scenario(
                 ),
             },
             schedule=ms.IntervalSchedule(
-                interval="1h",
-                active_duration="2m",
+                interval=timedelta(hours=1),
+                active_duration=timedelta(minutes=2),
             ),
         )
     ],
