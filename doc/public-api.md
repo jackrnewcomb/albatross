@@ -195,9 +195,10 @@ class Storage:
 ```
 
 When `discard_overflow=False`, data production stops at capacity and the storage
-exhaustion event is recorded. When `True`, new data is counted as discarded only
-after storage is full; this behavior is outside the initial acceptance examples
-and remains optional for v0.1.
+exhaustion event is recorded. When `True`, data is accepted up to the remaining
+capacity, excess data is counted as discarded, and storage exhaustion is not
+reported. `SimulationResult.summary()` includes the cumulative discarded volume
+as `storage_discarded_mb`.
 
 ### `PayloadState`
 
@@ -372,6 +373,7 @@ class SimulationResult:
     "storage_remaining_mb": float,
     "storage_used_mb": float,
     "storage_remaining_percent": float,
+    "storage_discarded_mb": float,
     "recovery_margin_days": float,
     "survives_recovery": bool,
 }

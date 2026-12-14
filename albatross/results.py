@@ -35,9 +35,10 @@ class SimulationResult:
         battery_exhaustion: datetime | None,
         storage_exhaustion: datetime | None,
         usable_capacity_wh: float,
+        storage_discarded_mb: float = 0.0,
         recovery_margin_days: float,
         survives_recovery: bool,
-        metadata: dict[str, str] | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> None:
         self.scenario_name = scenario_name
         self.deployment = deployment
@@ -48,6 +49,7 @@ class SimulationResult:
         self.battery_exhaustion = battery_exhaustion
         self.storage_exhaustion = storage_exhaustion
         self.usable_capacity_wh = usable_capacity_wh
+        self.storage_discarded_mb = storage_discarded_mb
         self.recovery_margin_days = recovery_margin_days
         self.survives_recovery = survives_recovery
         self.metadata = metadata or {}
@@ -74,6 +76,7 @@ class SimulationResult:
             "storage_remaining_mb": storage_remaining_mb,
             "storage_used_mb": storage_used_mb,
             "storage_remaining_percent": storage_remaining_percent,
+            "storage_discarded_mb": self.storage_discarded_mb,
             "recovery_margin_days": self.recovery_margin_days,
             "survives_recovery": self.survives_recovery,
         }

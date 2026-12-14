@@ -62,6 +62,7 @@ result.to_pandas().head()
 - [MVP specification](doc/mvp.md)
 - [Worked scenarios](doc/scenarios.md)
 - [Public API](doc/public-api.md)
+- [v0.2 plan](doc/v0.2-plan.md)
 - [Validation plan](doc/validation-plan.md)
 - [Architecture decisions](doc/adr/)
 

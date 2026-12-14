@@ -160,6 +160,7 @@ def simulate(scenario: Scenario) -> SimulationResult:
     battery_remaining_wh = usable_capacity_wh
     storage_remaining_mb = scenario.storage.capacity_mb
     storage_used_mb = 0.0
+    storage_discarded_mb = 0.0
 
     seen_cycle_totals: set[tuple[str, int]] = set()
     average_current_a = 0.0
@@ -207,7 +208,11 @@ def simulate(scenario: Scenario) -> SimulationResult:
         else float("inf")
     )
     predicted_storage_hours = (
-        scenario.storage.capacity_mb / data_per_hour_mb if data_per_hour_mb > 0 else float("inf")
+        float("inf")
+        if scenario.storage.discard_overflow
+        else scenario.storage.capacity_mb / data_per_hour_mb
+        if data_per_hour_mb > 0
+        else float("inf")
     )
 
     upper_horizon = effective_recovery
@@ -278,17 +283,20 @@ def simulate(scenario: Scenario) -> SimulationResult:
         storage_remaining_mb = max(0.0, storage_remaining_mb)
         storage_remaining_percent = storage_remaining_mb / scenario.storage.capacity_mb * 100.0
 
+        if scenario.storage.discard_overflow:
+            storage_discarded_mb += max(0.0, data_produced_mb - accepted_data_mb)
+
         battery_hit = battery_remaining_wh <= 0.0
-        storage_hit = storage_remaining_mb <= 0.0
+        storage_hit = not scenario.storage.discard_overflow and storage_remaining_mb <= 0.0
         if battery_hit and battery_exhaustion is None:
             battery_exhaustion = step_end
         if storage_hit and storage_exhaustion is None:
             storage_exhaustion = step_end
 
-        if battery_hit or storage_hit:
+        if first_limiting_resource is None:
             if battery_hit:
                 first_limiting_resource = "battery"
-            else:
+            elif storage_hit:
                 first_limiting_resource = "storage"
 
         recovery_marker = step_end >= effective_recovery and step_start < effective_recovery
@@ -345,6 +353,7 @@ def simulate(scenario: Scenario) -> SimulationResult:
         battery_exhaustion=battery_exhaustion,
         storage_exhaustion=storage_exhaustion,
         usable_capacity_wh=usable_capacity_wh,
+        storage_discarded_mb=storage_discarded_mb,
         recovery_margin_days=recovery_margin_days,
         survives_recovery=survives_recovery,
         metadata={
@@ -354,5 +363,9 @@ def simulate(scenario: Scenario) -> SimulationResult:
                 "applied at each step start; cooling can reduce remaining capacity, "
                 "warming does not restore it"
             ),
+            "storage_overflow_policy": (
+                "discard overflow" if scenario.storage.discard_overflow else "stop at capacity"
+            ),
+            "storage_discarded_mb": storage_discarded_mb,
         },
     )

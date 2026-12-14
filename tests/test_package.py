@@ -153,6 +153,7 @@ def _constant_load_scenario(
     data_mb_per_sample: float = 0.0,
     scheduled_recovery: datetime = datetime(2026, 1, 2, tzinfo=timezone.utc),
     recovery_delay_days: float = 0.0,
+    discard_overflow: bool = False,
 ) -> albatross.Scenario:
     return albatross.Scenario(
         name="constant-load",
@@ -166,7 +167,10 @@ def _constant_load_scenario(
             nominal_voltage_v=12.0,
             temperature_derating={10.0: 1.0},
         ),
-        storage=albatross.Storage(capacity_mb=storage_capacity_mb),
+        storage=albatross.Storage(
+            capacity_mb=storage_capacity_mb,
+            discard_overflow=discard_overflow,
+        ),
         payloads=[
             albatross.Payload(
                 name="constant-load",
@@ -209,6 +213,40 @@ def test_simultaneous_exhaustion_prefers_battery() -> None:
 
     assert summary["battery_exhaustion"] == summary["storage_exhaustion"]
     assert summary["first_limiting_resource"] == "battery"
+
+
+def test_storage_overflow_discards_data_and_continues_to_battery_limit() -> None:
+    result = albatross.simulate(
+        _constant_load_scenario(
+            battery_capacity_ah=2.0,
+            storage_capacity_mb=5.0,
+            data_mb_per_sample=5.0,
+            discard_overflow=True,
+        )
+    )
+    summary = result.summary()
+
+    assert summary["first_limiting_resource"] == "battery"
+    assert summary["battery_exhaustion"] == datetime(2026, 1, 1, 2, tzinfo=timezone.utc)
+    assert summary["storage_exhaustion"] is None
+    assert summary["storage_remaining_mb"] == pytest.approx(0.0)
+    assert summary["storage_discarded_mb"] == pytest.approx(5.0)
+    assert result.metadata["storage_overflow_policy"] == "discard overflow"
+
+
+def test_storage_overflow_does_not_add_discarded_data_without_overflow() -> None:
+    result = albatross.simulate(
+        _constant_load_scenario(
+            battery_capacity_ah=2.0,
+            storage_capacity_mb=100.0,
+            data_mb_per_sample=5.0,
+            discard_overflow=True,
+        )
+    )
+    summary = result.summary()
+
+    assert summary["storage_exhaustion"] is None
+    assert summary["storage_discarded_mb"] == pytest.approx(0.0)
 
 
 @pytest.mark.parametrize(
