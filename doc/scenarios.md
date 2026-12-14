@@ -1,7 +1,9 @@
 # MVP Example Scenarios
 
 This document defines the first two worked examples and their expected results.
-These examples are acceptance references for the MVP implementation.
+These examples are acceptance references for the MVP implementation. Their
+configuration blocks use the canonical YAML schema from
+[public-api.md](public-api.md).
 
 ## Shared Units and Rules
 
@@ -30,9 +32,10 @@ Battery and storage exhaustion occur at or below zero remaining capacity.
 The first limiting resource is battery only if it reaches zero before storage.
 It is storage only if storage reaches zero before battery.
 
-The MVP must report the exact time step at which a limit is crossed.
-The examples below use a one-hour time step, so an expected day may include the last
-partial hour before a limit is crossed.
+The MVP reports the first completed time step at or after a resource limit is
+crossed. Continuous endurance and storage calculations below are analytical
+checks; timeline exhaustion timestamps are rounded up to the configured
+one-hour step.
 
 ---
 
@@ -47,42 +50,45 @@ samples for 10 minutes every hour.
 
 ```yaml
 name: passive-acoustic-30-day
-time_step: 1h
+time_step: "1h"
 deployment: "2026-01-01T00:00:00Z"
 scheduled_recovery: "2026-01-31T00:00:00Z"
-recovery_delay: 3d
+recovery_delay_days: 3
 
 platform:
   type: fixed_mooring
   temperature:
-    constant_c: 4
+    type: constant
+    temperature_c: 4
 
 battery:
   capacity_ah: 100
   nominal_voltage_v: 12
   temperature_derating:
-    4: 0.80
+    "4": 0.80
   self_discharge_per_day: 0
 
 storage:
   capacity_mb: 8000
+  discard_overflow: false
 
-payload:
-  name: passive-acoustic-recorder
-  duty_cycle:
-    interval: 1h
-    startup_duration: 2m
-    active_duration: 10m
-  states:
-    sleep:
-      current_a: 0.0128
-      data_rate_mb_per_s: 0
-    startup:
-      current_a: 0.100
-      data_rate_mb_per_s: 0
-    active:
-      current_a: 0.320
-      data_rate_mb_per_s: 0.384
+payloads:
+  - name: passive-acoustic-recorder
+    states:
+      sleep:
+        current_a: 0.0128
+        data_mb_per_s: 0
+      startup:
+        current_a: 0.100
+        data_mb_per_s: 0
+      active:
+        current_a: 0.320
+        data_mb_per_s: 0.384
+    schedule:
+      interval: "1h"
+      startup_duration: "2m"
+      active_duration: "10m"
+      idle_state: sleep
 ```
 
 The active data rate is calculated from a 192 kHz, 16-bit, mono recording:
@@ -109,7 +115,7 @@ daily      = 24 * 1.16288 Wh = 27.90912 Wh/day
 endurance  = 960 Wh / 27.90912 Wh/day = 34.397 days
 ```
 
-The `temperature_derating: 4: 0.80` entry supplies a capacity multiplier directly.
+The `temperature_derating` entry at 4 C supplies a capacity multiplier directly.
 The exact usable capacity in this example is:
 
 ```text
@@ -161,39 +167,41 @@ environmental sensor.
 
 ```yaml
 name: ctd-recovery-delay
-time_step: 1h
+time_step: "1h"
 deployment: "2026-04-01T00:00:00Z"
 scheduled_recovery: "2026-05-31T00:00:00Z"
-recovery_delay: 0d
+recovery_delay_days: 0
 
 platform:
   type: fixed_mooring
   temperature:
-    constant_c: 8
+    type: constant
+    temperature_c: 8
 
 battery:
   capacity_ah: 40
   nominal_voltage_v: 12
   temperature_derating:
-    8: 0.90
+    "8": 0.90
   self_discharge_per_day: 0
 
 storage:
   capacity_mb: 1000
+  discard_overflow: false
 
-payload:
-  name: ctd
-  duty_cycle:
-    interval: 1h
-    startup_duration: 0m
-    active_duration: 2m
-  states:
-    idle:
-      current_a: 0.020
-      data_per_sample_mb: 0
-    active:
-      current_a: 0.250
-      data_per_sample_mb: 5
+payloads:
+  - name: ctd
+    states:
+      idle:
+        current_a: 0.020
+        data_mb_per_sample: 0
+      active:
+        current_a: 0.250
+        data_mb_per_sample: 5
+    schedule:
+      interval: "1h"
+      startup_duration: "0m"
+      active_duration: "2m"
 ```
 
 A 2-minute active sample produces 5 MB:
@@ -203,7 +211,6 @@ A 2-minute active sample produces 5 MB:
 24 samples/day
 120 MB/day
 storage exhaustion = 1000 MB / 120 MB/day = 8.333 days
-```
 ```
 
 ### Expected Energy Calculation
