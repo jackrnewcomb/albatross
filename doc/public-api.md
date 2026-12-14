@@ -412,22 +412,37 @@ V0.1 should expose:
 ```python
 def sweep(
     base: Scenario,
-    *,  # override values with names matching public fields
     **parameter_sets: list,
 ) -> list[SimulationResult]:
     ...
 ```
 
-The MVP only requires explicit scalar sweep keys. Nested keys may use dot
-notation, for example:
+Each keyword except `payloads` defines one sweep dimension. The engine runs the
+Cartesian product in deterministic parameter-name order and preserves the
+provided order of values within each dimension. Every generated scenario is
+validated before simulation. Sweep dimensions must be non-empty lists.
+
+Nested field paths use `__` between field names. Lists can be indexed
+numerically. For example:
 
 ```python
+from datetime import timedelta
+
 results = ms.sweep(
     base_scenario,
     battery__capacity_ah=[40.0, 50.0, 60.0],
-    payloads=[...],  # extension via the complete payload list
+    payloads__0__schedule__active_duration=[
+        timedelta(minutes=2),
+        timedelta(minutes=5),
+    ],
 )
 ```
+
+`payloads=[...]` replaces the complete payload list for every generated
+scenario; it is not itself a sweep dimension. Each result's `scenario_name`
+and `metadata["sweep_parameters"]` record the selected assumptions.
+Unknown paths, overlapping paths, non-list values, and empty dimensions raise
+`ScenarioValidationError`.
 
 The implementation may return a result list and a helper for pandas/xarray
 conversion instead of requiring a custom sweep container.

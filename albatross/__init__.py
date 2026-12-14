@@ -15,6 +15,7 @@ from .models import (
     TemperatureSeries,
 )
 from .results import SimulationResult
+from .sweep import sweep
 
 __version__ = "0.1.0"
 
@@ -33,4 +34,5 @@ __all__ = [
     "simulate",
     "load_scenario",
     "load_scenarios",
+    "sweep",
 ]

@@ -479,3 +479,81 @@ def test_load_scenarios_accepts_yaml_list(tmp_path: Path) -> None:
     scenarios = albatross.load_scenarios(path)
 
     assert len(scenarios) == 1
+
+
+def test_sweep_creates_deterministic_cartesian_product() -> None:
+    base = make_scenario()
+    first = albatross.sweep(
+        base,
+        storage__capacity_mb=[1000.0, 1500.0],
+        battery__capacity_ah=[40.0, 50.0],
+    )
+    second = albatross.sweep(
+        base,
+        battery__capacity_ah=[40.0, 50.0],
+        storage__capacity_mb=[1000.0, 1500.0],
+    )
+
+    assert len(first) == 4
+    assert [result.scenario_name for result in first] == [result.scenario_name for result in second]
+    assert first[0].scenario_name == (
+        "validation-test[battery.capacity_ah=40.0, storage.capacity_mb=1000.0]"
+    )
+    assert first[0].summary()["usable_capacity_wh"] == pytest.approx(432.0)
+    assert first[2].summary()["usable_capacity_wh"] == pytest.approx(540.0)
+    assert "battery.capacity_ah" in first[0].metadata["sweep_parameters"]
+
+
+def test_sweep_updates_indexed_payload_fields() -> None:
+    results = albatross.sweep(
+        make_scenario(),
+        payloads__0__schedule__active_duration=[
+            timedelta(minutes=2),
+            timedelta(minutes=5),
+        ],
+    )
+
+    assert len(results) == 2
+    assert (
+        results[0].summary()["battery_remaining_wh"] > results[1].summary()["battery_remaining_wh"]
+    )
+    assert "payloads.0.schedule.active_duration" in results[1].metadata["sweep_parameters"]
+
+
+def test_sweep_accepts_a_complete_payload_list_override() -> None:
+    base = make_scenario()
+
+    results = albatross.sweep(
+        base,
+        payloads=base.payloads,
+        battery__capacity_ah=[40.0, 50.0],
+    )
+
+    assert len(results) == 2
+    assert all("payloads" in result.metadata["sweep_parameters"] for result in results)
+
+
+def test_sweep_rejects_unknown_and_empty_parameters() -> None:
+    with pytest.raises(
+        albatross.ScenarioValidationError,
+        match=r"\[SWEEP_PARAMETER_INVALID\]",
+    ):
+        albatross.sweep(make_scenario(), battery__unknown=[1.0])
+
+    with pytest.raises(
+        albatross.ScenarioValidationError,
+        match=r"\[SWEEP_PARAMETER_INVALID\]",
+    ):
+        albatross.sweep(make_scenario(), battery__capacity_ah=[])
+
+
+def test_sweep_rejects_overlapping_parameter_paths() -> None:
+    with pytest.raises(
+        albatross.ScenarioValidationError,
+        match=r"\[SWEEP_PARAMETER_INVALID\]",
+    ):
+        albatross.sweep(
+            make_scenario(),
+            battery=[albatross.Battery(40.0, 12.0, {8.0: 0.9})],
+            battery__capacity_ah=[50.0],
+        )
