@@ -1,0 +1,55 @@
+name: Publish package
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Verify release metadata
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          import tomllib
+
+          ref = os.environ["GITHUB_REF_NAME"]
+          tag_version = ref.removeprefix("v")
+          with open("pyproject.toml", "rb") as stream:
+              project_version = tomllib.load(stream)["project"]["version"]
+          with open("albatross/__init__.py", encoding="utf-8") as stream:
+              module_version = re.search(r'__version__ = "([^"]+)"', stream.read()).group(1)
+          if len({tag_version, project_version, module_version}) != 1:
+              raise SystemExit(
+                  f"release mismatch: tag={tag_version}, "
+                  f"project={project_version}, module={module_version}"
+              )
+          with open("CHANGELOG.md", encoding="utf-8") as stream:
+              if f"## {project_version}" not in stream.read():
+                  raise SystemExit(f"CHANGELOG.md does not contain ## {project_version}")
+          print(f"release metadata verified: {project_version}")
+          PY
+
+      - name: Install build tools
+        run: python -m pip install --upgrade pip build
+
+      - name: Build distributions
+        run: python -m build
+
+      - name: Publish distributions
+        uses: pypa/gh-action-pypi-publish@release/v1

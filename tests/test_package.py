@@ -8,7 +8,7 @@ import albatross
 
 
 def test_package_version() -> None:
-    assert albatross.__version__ == "0.1.0"
+    assert albatross.__version__ == "0.2.0"
 
 
 def make_scenario() -> albatross.Scenario:
@@ -249,6 +249,51 @@ def test_storage_overflow_does_not_add_discarded_data_without_overflow() -> None
     assert summary["storage_discarded_mb"] == pytest.approx(0.0)
 
 
+def test_battery_then_storage_first_limit_stays_battery() -> None:
+    result = albatross.simulate(
+        _constant_load_scenario(
+            battery_capacity_ah=1.0,
+            storage_capacity_mb=5.0,
+            data_mb_per_sample=10.0,
+        )
+    )
+    summary = result.summary()
+
+    assert summary["battery_exhaustion"] == datetime(2026, 1, 1, 1, tzinfo=timezone.utc)
+    assert summary["storage_exhaustion"] == datetime(2026, 1, 1, 1, tzinfo=timezone.utc)
+    assert summary["first_limiting_resource"] == "battery"
+
+
+def test_storage_then_battery_first_limit_stays_storage() -> None:
+    result = albatross.simulate(
+        _constant_load_scenario(
+            battery_capacity_ah=2.0,
+            storage_capacity_mb=5.0,
+            data_mb_per_sample=5.0,
+        )
+    )
+    summary = result.summary()
+
+    assert summary["storage_exhaustion"] == datetime(2026, 1, 1, 1, tzinfo=timezone.utc)
+    assert summary["battery_exhaustion"] is None
+    assert summary["first_limiting_resource"] == "storage"
+    assert summary["battery_remaining_wh"] == pytest.approx(12.0)
+
+
+def test_storage_then_battery_no_capacity_is_negative() -> None:
+    result = albatross.simulate(
+        _constant_load_scenario(
+            battery_capacity_ah=2.0,
+            storage_capacity_mb=5.0,
+            data_mb_per_sample=5.0,
+        )
+    )
+    timeline = result.to_pandas()
+
+    assert (timeline["battery_remaining_wh"] >= 0.0).all()
+    assert (timeline["storage_remaining_mb"] >= 0.0).all()
+
+
 @pytest.mark.parametrize(
     ("battery_capacity_ah", "expected_margin_days", "survives_recovery"),
     [(600.0, -6.0, False), (840.0, 4.0, True)],
@@ -480,6 +525,18 @@ def test_documented_yaml_scenarios_load_and_match_expected_results(
     assert ctd_summary["usable_capacity_wh"] == pytest.approx(432.0)
     assert ctd_summary["storage_exhaustion"] == datetime(2026, 4, 9, 8, tzinfo=timezone.utc)
     assert ctd_summary["first_limiting_resource"] == "storage"
+
+
+def test_v02_synthetic_benchmark_fixture() -> None:
+    fixture = Path(__file__).resolve().parent / "fixtures" / "v0.2-synthetic-battery-storage.yaml"
+    scenario = albatross.load_scenario(fixture)
+    summary = albatross.simulate(scenario).summary()
+
+    assert summary["scenario_name"] == "v0.2-synthetic-battery-storage"
+    assert summary["usable_capacity_wh"] == pytest.approx(432.0)
+    assert summary["storage_exhaustion"] == datetime(2026, 1, 9, 8, tzinfo=timezone.utc)
+    assert summary["battery_exhaustion"] is None
+    assert summary["first_limiting_resource"] == "storage"
 
 
 def test_python_and_documented_yaml_ctd_are_reproducible_and_equivalent(

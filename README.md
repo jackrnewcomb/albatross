@@ -63,6 +63,8 @@ result.to_pandas().head()
 - [Worked scenarios](doc/scenarios.md)
 - [Public API](doc/public-api.md)
 - [v0.2 plan](doc/v0.2-plan.md)
+- [Changelog](CHANGELOG.md)
+- [Synthetic benchmark](doc/benchmarks/v0.2-synthetic-battery-storage.md)
 - [Validation plan](doc/validation-plan.md)
 - [Architecture decisions](doc/adr/)
 
@@ -77,10 +79,11 @@ probability, vessel availability, transit, route safety, or operations cost.
 
 ## Development status
 
-The v0.1 implementation and analytical test suite are in place. Empirical
-validation against a real deployment or public benchmark remains follow-up
-work; current results verify the declared model and assumptions, not
-real-world predictive accuracy. See the [validation plan](doc/validation-plan.md).
+The v0.2 implementation and analytical test suite are in place. A versioned
+synthetic benchmark verifies the declared model and assumptions, while empirical
+validation against a real deployment or public benchmark remains follow-up work.
+The project does not present coulomb counting as measured state-of-charge
+prediction. See the [validation plan](doc/validation-plan.md).
 
 ## Contributing
 

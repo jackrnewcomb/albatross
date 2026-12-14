@@ -1,0 +1,31 @@
+name: v0.2-synthetic-battery-storage
+time_step: "1h"
+deployment: "2026-01-01T00:00:00Z"
+scheduled_recovery: "2026-01-02T00:00:00Z"
+recovery_delay_days: 0
+platform:
+  type: fixed_mooring
+  temperature:
+    type: constant
+    temperature_c: 8
+battery:
+  capacity_ah: 40
+  nominal_voltage_v: 12
+  temperature_derating:
+    "8": 0.90
+  self_discharge_per_day: 0
+storage:
+  capacity_mb: 1000
+  discard_overflow: false
+payloads:
+  - name: synthetic-ctd
+    states:
+      idle:
+        current_a: 0.020
+      active:
+        current_a: 0.250
+        data_mb_per_sample: 5
+    schedule:
+      interval: "1h"
+      startup_duration: "0m"
+      active_duration: "2m"

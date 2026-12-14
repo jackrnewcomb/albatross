@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "albatross"
-version = "0.1.0"
+version = "0.2.0"
 description = "Transparent marine deployment endurance and resource-margin simulation"
 readme = "README.md"
 requires-python = ">=3.10"
