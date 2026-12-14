@@ -91,11 +91,200 @@ def test_ctd_reaches_storage_exhaustion_at_200_hours() -> None:
 
 
 def test_simulation_result_has_contract_timeline_columns() -> None:
-    timeline = albatross.simulate(make_scenario()).to_pandas()
+    result = albatross.simulate(make_scenario())
+    timeline = result.to_pandas()
 
     assert timeline["timestamp"].dt.tz is not None
+    assert timeline.index.name == "timestamp"
+    assert timeline.index.tolist() == timeline["timestamp"].tolist()
     assert len(timeline) == 200
+    assert set(timeline.columns) == {
+        "timestamp",
+        "battery_remaining_wh",
+        "battery_remaining_percent",
+        "storage_remaining_mb",
+        "storage_used_mb",
+        "storage_remaining_percent",
+        "power_w",
+        "temperature_c",
+        "payload_state",
+        "data_produced_mb",
+        "battery_exhaustion",
+        "storage_exhaustion",
+        "recovery_marker",
+    }
     assert timeline.iloc[-1]["storage_remaining_mb"] == pytest.approx(0.0)
+    assert timeline["battery_remaining_percent"].between(0.0, 100.0).all()
+    assert timeline["storage_remaining_percent"].between(0.0, 100.0).all()
+    assert timeline.iloc[-1]["storage_exhaustion"]
+    assert timeline["recovery_marker"].sum() == 1
+
+    dataset = result.to_xarray()
+    assert "timestamp" in dataset.coords
+    assert dataset.sizes["timestamp"] == len(timeline)
+    assert list(dataset.indexes["timestamp"]) == timeline.index.tolist()
+    assert dataset["battery_remaining_wh"].attrs["units"] == "Wh"
+    assert dataset.attrs == result.metadata
+    assert timeline.attrs == result.metadata
+    for column in (
+        "battery_remaining_wh",
+        "storage_remaining_mb",
+        "storage_used_mb",
+        "power_w",
+        "data_produced_mb",
+    ):
+        assert list(dataset[column].values) == pytest.approx(list(timeline[column].values))
+
+
+def _constant_load_scenario(
+    *,
+    battery_capacity_ah: float,
+    storage_capacity_mb: float = 1000.0,
+    data_mb_per_sample: float = 0.0,
+    scheduled_recovery: datetime = datetime(2026, 1, 2, tzinfo=timezone.utc),
+    recovery_delay_days: float = 0.0,
+) -> albatross.Scenario:
+    return albatross.Scenario(
+        name="constant-load",
+        deployment=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        scheduled_recovery=scheduled_recovery,
+        recovery_delay_days=recovery_delay_days,
+        time_step=timedelta(hours=1),
+        platform=albatross.FixedMooring(temperature=albatross.ConstantTemperature(10.0)),
+        battery=albatross.Battery(
+            capacity_ah=battery_capacity_ah,
+            nominal_voltage_v=12.0,
+            temperature_derating={10.0: 1.0},
+        ),
+        storage=albatross.Storage(capacity_mb=storage_capacity_mb),
+        payloads=[
+            albatross.Payload(
+                name="constant-load",
+                states={
+                    "idle": albatross.PayloadState(current_a=0.0),
+                    "active": albatross.PayloadState(
+                        current_a=1.0,
+                        data_mb_per_sample=data_mb_per_sample,
+                    ),
+                },
+                schedule=albatross.IntervalSchedule(
+                    interval=timedelta(hours=1),
+                    active_duration=timedelta(hours=1),
+                ),
+            )
+        ],
+    )
+
+
+def test_battery_only_exhaustion() -> None:
+    result = albatross.simulate(_constant_load_scenario(battery_capacity_ah=1.0))
+    summary = result.summary()
+
+    assert summary["first_limiting_resource"] == "battery"
+    assert summary["battery_exhaustion"] == datetime(2026, 1, 1, 1, tzinfo=timezone.utc)
+    assert summary["storage_exhaustion"] is None
+    assert summary["storage_remaining_mb"] > 0.0
+    assert summary["survives_recovery"] is False
+
+
+def test_simultaneous_exhaustion_prefers_battery() -> None:
+    result = albatross.simulate(
+        _constant_load_scenario(
+            battery_capacity_ah=1.0,
+            storage_capacity_mb=5.0,
+            data_mb_per_sample=5.0,
+        )
+    )
+    summary = result.summary()
+
+    assert summary["battery_exhaustion"] == summary["storage_exhaustion"]
+    assert summary["first_limiting_resource"] == "battery"
+
+
+@pytest.mark.parametrize(
+    ("battery_capacity_ah", "expected_margin_days", "survives_recovery"),
+    [(600.0, -6.0, False), (840.0, 4.0, True)],
+)
+def test_recovery_margin_uses_first_exhaustion(
+    battery_capacity_ah: float,
+    expected_margin_days: float,
+    survives_recovery: bool,
+) -> None:
+    scenario = _constant_load_scenario(
+        battery_capacity_ah=battery_capacity_ah,
+        scheduled_recovery=datetime(2026, 1, 30, tzinfo=timezone.utc),
+        recovery_delay_days=2.0,
+    )
+
+    summary = albatross.simulate(scenario).summary()
+
+    assert summary["effective_recovery"] == datetime(2026, 2, 1, tzinfo=timezone.utc)
+    assert summary["recovery_margin_days"] == pytest.approx(expected_margin_days)
+    assert summary["survives_recovery"] is survives_recovery
+
+
+def test_temperature_derating_is_conservative_when_temperature_warms() -> None:
+    deployment = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    scenario = albatross.Scenario(
+        name="changing-temperature",
+        deployment=deployment,
+        scheduled_recovery=deployment + timedelta(hours=3),
+        time_step=timedelta(hours=1),
+        platform=albatross.FixedMooring(
+            temperature=albatross.TemperatureSeries(
+                timestamps=[
+                    deployment,
+                    deployment + timedelta(hours=1),
+                    deployment + timedelta(hours=2),
+                ],
+                temperature_c=[10.0, 0.0, 10.0],
+            )
+        ),
+        battery=albatross.Battery(
+            capacity_ah=10.0,
+            nominal_voltage_v=12.0,
+            temperature_derating={0.0: 0.5, 10.0: 1.0},
+        ),
+        storage=albatross.Storage(capacity_mb=1000.0),
+        payloads=[],
+    )
+
+    result = albatross.simulate(scenario)
+    timeline = result.to_pandas()
+
+    assert list(timeline["temperature_c"]) == [10.0, 0.0, 10.0]
+    assert list(timeline["battery_remaining_wh"]) == pytest.approx([120.0, 60.0, 60.0])
+    assert "warming does not restore" in result.metadata["temperature_derating_policy"]
+
+
+def test_temperature_series_is_interpolated_at_each_step_start() -> None:
+    deployment = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    scenario = albatross.Scenario(
+        name="interpolated-temperature",
+        deployment=deployment,
+        scheduled_recovery=deployment + timedelta(hours=2),
+        time_step=timedelta(hours=1),
+        platform=albatross.FixedMooring(
+            temperature=albatross.TemperatureSeries(
+                timestamps=[
+                    deployment,
+                    deployment + timedelta(hours=2),
+                ],
+                temperature_c=[0.0, 10.0],
+            )
+        ),
+        battery=albatross.Battery(
+            capacity_ah=10.0,
+            nominal_voltage_v=12.0,
+            temperature_derating={0.0: 0.5, 10.0: 1.0},
+        ),
+        storage=albatross.Storage(capacity_mb=1000.0),
+        payloads=[],
+    )
+
+    timeline = albatross.simulate(scenario).to_pandas()
+
+    assert list(timeline["temperature_c"]) == pytest.approx([0.0, 5.0])
 
 
 def test_passive_acoustic_is_storage_limited() -> None:

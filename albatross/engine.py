@@ -156,6 +156,7 @@ def simulate(scenario: Scenario) -> SimulationResult:
     usable_capacity_wh = (
         scenario.battery.capacity_ah * scenario.battery.nominal_voltage_v * initial_multiplier
     )
+    nominal_capacity_wh = scenario.battery.capacity_ah * scenario.battery.nominal_voltage_v
     battery_remaining_wh = usable_capacity_wh
     storage_remaining_mb = scenario.storage.capacity_mb
     storage_used_mb = 0.0
@@ -229,6 +230,11 @@ def simulate(scenario: Scenario) -> SimulationResult:
             step_end = upper_horizon
         elapsed_hours = (step_end - step_start).total_seconds() / 3600.0
         temperature = _temperature_at(scenario, step_start)
+        temperature_capacity_wh = nominal_capacity_wh * _temperature_multiplier(
+            scenario.battery.temperature_derating,
+            temperature,
+        )
+        battery_remaining_wh = min(battery_remaining_wh, temperature_capacity_wh)
 
         payload_states: dict[str, str] = {}
         weighted_current = 0.0
@@ -341,4 +347,12 @@ def simulate(scenario: Scenario) -> SimulationResult:
         usable_capacity_wh=usable_capacity_wh,
         recovery_margin_days=recovery_margin_days,
         survives_recovery=survives_recovery,
+        metadata={
+            "temperature_interpolation": "linear",
+            "temperature_extrapolation": "nearest observation",
+            "temperature_derating_policy": (
+                "applied at each step start; cooling can reduce remaining capacity, "
+                "warming does not restore it"
+            ),
+        },
     )

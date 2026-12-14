@@ -72,6 +72,8 @@ Unit tests cover isolated functions and dataclasses.
 - values between observations use linear interpolation;
 - values before the first observation use the first value;
 - values after the last observation use the last value;
+- temperature derating is applied at each step's starting temperature;
+- cooling may reduce remaining capacity, and later warming does not restore it;
 - timezone-aware mission timestamps use the same points;
 - non-finite temperatures are rejected;
 - missing and duplicate timestamps are rejected.
@@ -250,6 +252,7 @@ The test suite should assert both the code and field path.
 For `to_pandas()`:
 
 - `timestamp` is timezone-aware;
+- the index equals the `timestamp` column;
 - timestamp count equals fixed time steps;
 - battery and storage never become negative;
 - `battery_remaining_percent` is from 0 to 100;
@@ -262,6 +265,7 @@ For `to_pandas()`:
 For `to_xarray()`:
 
 - `timestamp` is a coordinate;
+- numeric timeline values match the pandas representation;
 - no unrequested dimensions are introduced;
 - values match `to_pandas()` for the corresponding timestamps;
 - each value field retains units in metadata or attributes.

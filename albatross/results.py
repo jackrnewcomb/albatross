@@ -37,6 +37,7 @@ class SimulationResult:
         usable_capacity_wh: float,
         recovery_margin_days: float,
         survives_recovery: bool,
+        metadata: dict[str, str] | None = None,
     ) -> None:
         self.scenario_name = scenario_name
         self.deployment = deployment
@@ -49,6 +50,7 @@ class SimulationResult:
         self.usable_capacity_wh = usable_capacity_wh
         self.recovery_margin_days = recovery_margin_days
         self.survives_recovery = survives_recovery
+        self.metadata = metadata or {}
 
     def summary(self) -> dict[str, Any]:
         final = self.timeline[-1] if self.timeline else None
@@ -103,7 +105,10 @@ class SimulationResult:
             "storage_exhaustion": [record.storage_exhaustion for record in self.timeline],
             "recovery_marker": [record.recovery_marker for record in self.timeline],
         }
-        return pd.DataFrame(columns)
+        frame = pd.DataFrame(columns)
+        frame.set_index("timestamp", drop=False, inplace=True)
+        frame.attrs.update(self.metadata)
+        return frame
 
     def to_xarray(self) -> Any:
         try:
@@ -172,4 +177,6 @@ class SimulationResult:
                 [record.recovery_marker for record in self.timeline],
             ),
         }
-        return xr.Dataset(data_vars, coords={"timestamp": timestamps})
+        dataset = xr.Dataset(data_vars, coords={"timestamp": timestamps})
+        dataset.attrs.update(self.metadata)
+        return dataset

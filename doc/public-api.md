@@ -150,7 +150,7 @@ class TemperatureSeries:
 
 Values between observations are linearly interpolated. Values before the first
 observation or after the last observation use the nearest observation.
-This extrapolation rule must be documented in the returned result metadata.
+The result's `metadata` includes the interpolation and extrapolation rules.
 
 ### `Battery`
 
@@ -165,6 +165,13 @@ class Battery:
 Temperature derating maps a Celsius value to a capacity multiplier.
 At temperatures between exact keys, the engine linearly interpolates.
 Below or above the configured range, it uses the nearest endpoint.
+At each fixed step, the engine applies the multiplier for the temperature at
+the step start. A decrease in temperature can reduce remaining usable capacity;
+subsequent warming does not restore capacity. `usable_capacity_wh` reports the
+derated capacity at deployment, and battery remaining percentages use that
+initial value as their denominator. These rules are also exposed in
+`SimulationResult.metadata` as `temperature_interpolation`,
+`temperature_extrapolation`, and `temperature_derating_policy`.
 
 `self_discharge_per_day` is interpreted as a fraction of usable capacity per day.
 It is only included in v0.1 if validated with tests and explicitly documented.
