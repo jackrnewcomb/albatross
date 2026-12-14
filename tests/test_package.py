@@ -47,6 +47,15 @@ def test_valid_scenario_constructs() -> None:
     make_scenario()
 
 
+def test_fixed_mooring_rejects_unsupported_temperature_source() -> None:
+    with pytest.raises(
+        albatross.ScenarioValidationError,
+        match=r"platform\.temperature: must be a ConstantTemperature or TemperatureSeries "
+        r"\[CONFIG_TYPE_INVALID\]",
+    ):
+        albatross.FixedMooring(temperature=object())
+
+
 def test_naive_deployment_is_rejected() -> None:
     with pytest.raises(
         albatross.ScenarioValidationError,

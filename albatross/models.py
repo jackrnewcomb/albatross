@@ -78,6 +78,14 @@ TemperatureSource = ConstantTemperature | TemperatureSeries
 class FixedMooring:
     temperature: TemperatureSource
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.temperature, (ConstantTemperature, TemperatureSeries)):
+            raise ScenarioValidationError(
+                "platform.temperature",
+                "CONFIG_TYPE_INVALID",
+                "must be a ConstantTemperature or TemperatureSeries",
+            )
+
 
 @dataclass(frozen=True)
 class Battery:
