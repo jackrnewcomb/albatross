@@ -81,9 +81,7 @@ def _payload_step(
     step_end_offset = step_end - cycle_start
 
     cycle_number = int(step_start_offset // schedule.interval)
-    cycle_start_offset = timedelta(
-        seconds=cycle_number * schedule.interval.total_seconds()
-    )
+    cycle_start_offset = timedelta(seconds=cycle_number * schedule.interval.total_seconds())
     startup_end_offset = cycle_start_offset + schedule.startup_duration
     active_end_offset = startup_end_offset + schedule.active_duration
 
@@ -149,18 +147,14 @@ def _payload_step(
 
 
 def simulate(scenario: Scenario) -> SimulationResult:
-    effective_recovery = scenario.scheduled_recovery + timedelta(
-        days=scenario.recovery_delay_days
-    )
+    effective_recovery = scenario.scheduled_recovery + timedelta(days=scenario.recovery_delay_days)
     initial_temperature = _temperature_at(scenario, scenario.deployment)
     initial_multiplier = _temperature_multiplier(
         scenario.battery.temperature_derating,
         initial_temperature,
     )
     usable_capacity_wh = (
-        scenario.battery.capacity_ah
-        * scenario.battery.nominal_voltage_v
-        * initial_multiplier
+        scenario.battery.capacity_ah * scenario.battery.nominal_voltage_v * initial_multiplier
     )
     battery_remaining_wh = usable_capacity_wh
     storage_remaining_mb = scenario.storage.capacity_mb
@@ -198,16 +192,13 @@ def simulate(scenario: Scenario) -> SimulationResult:
             payload_data_mb += payload_data
             cycle_cursor += step_duration
         average_current_a += payload_energy_wh / (
-            scenario.battery.nominal_voltage_v
-            * (interval_seconds / 3600.0)
+            scenario.battery.nominal_voltage_v * (interval_seconds / 3600.0)
         )
         data_per_hour_mb += payload_data_mb / (interval_seconds / 3600.0)
 
     battery_loss_per_hour_wh = (
         scenario.battery.nominal_voltage_v * average_current_a
-        + usable_capacity_wh
-        * scenario.battery.self_discharge_per_day
-        / 24.0
+        + usable_capacity_wh * scenario.battery.self_discharge_per_day / 24.0
     )
     predicted_battery_hours = (
         usable_capacity_wh / battery_loss_per_hour_wh
@@ -215,17 +206,13 @@ def simulate(scenario: Scenario) -> SimulationResult:
         else float("inf")
     )
     predicted_storage_hours = (
-        scenario.storage.capacity_mb / data_per_hour_mb
-        if data_per_hour_mb > 0
-        else float("inf")
+        scenario.storage.capacity_mb / data_per_hour_mb if data_per_hour_mb > 0 else float("inf")
     )
 
     upper_horizon = effective_recovery
     finite_exhaustion_hours = min(predicted_battery_hours, predicted_storage_hours)
     if finite_exhaustion_hours != float("inf"):
-        predicted_exhaustion = scenario.deployment + timedelta(
-            hours=finite_exhaustion_hours
-        )
+        predicted_exhaustion = scenario.deployment + timedelta(hours=finite_exhaustion_hours)
         upper_horizon = max(upper_horizon, predicted_exhaustion)
 
     timeline: list[TimelineRecord] = []
@@ -258,26 +245,16 @@ def simulate(scenario: Scenario) -> SimulationResult:
             data_produced_mb += payload_data
             payload_states.update(payload_state)
 
-        energy_wh = (
-            scenario.battery.nominal_voltage_v
-            * weighted_current
-            * elapsed_hours
-        )
+        energy_wh = scenario.battery.nominal_voltage_v * weighted_current * elapsed_hours
         battery_remaining_wh -= energy_wh
 
         if scenario.battery.self_discharge_per_day > 0:
-            self_discharge_fraction = (
-                scenario.battery.self_discharge_per_day
-                * elapsed_hours
-                / 24.0
-            )
+            self_discharge_fraction = scenario.battery.self_discharge_per_day * elapsed_hours / 24.0
             battery_remaining_wh -= usable_capacity_wh * self_discharge_fraction
 
         battery_remaining_wh = max(0.0, battery_remaining_wh)
         battery_percent = (
-            battery_remaining_wh / usable_capacity_wh * 100.0
-            if usable_capacity_wh > 0
-            else 0.0
+            battery_remaining_wh / usable_capacity_wh * 100.0 if usable_capacity_wh > 0 else 0.0
         )
 
         if not scenario.storage.discard_overflow:
@@ -293,9 +270,7 @@ def simulate(scenario: Scenario) -> SimulationResult:
         storage_used_mb += accepted_data_mb
         storage_remaining_mb = scenario.storage.capacity_mb - storage_used_mb
         storage_remaining_mb = max(0.0, storage_remaining_mb)
-        storage_remaining_percent = (
-            storage_remaining_mb / scenario.storage.capacity_mb * 100.0
-        )
+        storage_remaining_percent = storage_remaining_mb / scenario.storage.capacity_mb * 100.0
 
         battery_hit = battery_remaining_wh <= 0.0
         storage_hit = storage_remaining_mb <= 0.0
@@ -310,14 +285,8 @@ def simulate(scenario: Scenario) -> SimulationResult:
             else:
                 first_limiting_resource = "storage"
 
-        recovery_marker = (
-            step_end >= effective_recovery
-            and step_start < effective_recovery
-        )
-        power_w = (
-            scenario.battery.nominal_voltage_v
-            * weighted_current
-        )
+        recovery_marker = step_end >= effective_recovery and step_start < effective_recovery
+        power_w = scenario.battery.nominal_voltage_v * weighted_current
         timeline.append(
             TimelineRecord(
                 timestamp=step_end,
@@ -344,25 +313,19 @@ def simulate(scenario: Scenario) -> SimulationResult:
         recovery_marker_timeline = 0.0
     else:
         final_timestamp = timeline[-1].timestamp
-        recovery_marker_timeline = (
-            final_timestamp - effective_recovery
-        ).total_seconds() / 86400.0
+        recovery_marker_timeline = (final_timestamp - effective_recovery).total_seconds() / 86400.0
 
     exhaustion = battery_exhaustion or storage_exhaustion
     if exhaustion is not None:
-        recovery_margin_days = (
-            exhaustion - effective_recovery
-        ).total_seconds() / 86400.0
+        recovery_margin_days = (exhaustion - effective_recovery).total_seconds() / 86400.0
     else:
         recovery_margin_days = recovery_marker_timeline
 
     battery_survives_recovery = (
-        battery_exhaustion is None
-        or battery_exhaustion > effective_recovery
+        battery_exhaustion is None or battery_exhaustion > effective_recovery
     )
     storage_survives_recovery = (
-        storage_exhaustion is None
-        or storage_exhaustion > effective_recovery
+        storage_exhaustion is None or storage_exhaustion > effective_recovery
     )
     survives_recovery = battery_survives_recovery and storage_survives_recovery
 

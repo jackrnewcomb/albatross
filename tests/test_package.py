@@ -16,9 +16,7 @@ def make_scenario() -> albatross.Scenario:
         deployment=datetime(2026, 1, 1, tzinfo=timezone.utc),
         scheduled_recovery=datetime(2026, 1, 2, tzinfo=timezone.utc),
         time_step=timedelta(hours=1),
-        platform=albatross.FixedMooring(
-            temperature=albatross.ConstantTemperature(8.0)
-        ),
+        platform=albatross.FixedMooring(temperature=albatross.ConstantTemperature(8.0)),
         battery=albatross.Battery(
             capacity_ah=40.0,
             nominal_voltage_v=12.0,
@@ -87,9 +85,7 @@ def test_ctd_reaches_storage_exhaustion_at_200_hours() -> None:
     summary = result.summary()
 
     assert summary["first_limiting_resource"] == "storage"
-    assert summary["storage_exhaustion"] == (
-        datetime(2026, 1, 9, 8, tzinfo=timezone.utc)
-    )
+    assert summary["storage_exhaustion"] == (datetime(2026, 1, 9, 8, tzinfo=timezone.utc))
     assert summary["usable_capacity_wh"] == pytest.approx(432.0)
     assert summary["battery_remaining_wh"] > 0
 
@@ -129,9 +125,7 @@ def test_passive_acoustic_is_storage_limited() -> None:
         scheduled_recovery=datetime(2026, 1, 31, tzinfo=timezone.utc),
         time_step=timedelta(hours=1),
         recovery_delay_days=3,
-        platform=albatross.FixedMooring(
-            temperature=albatross.ConstantTemperature(4.0)
-        ),
+        platform=albatross.FixedMooring(temperature=albatross.ConstantTemperature(4.0)),
         battery=albatross.Battery(
             capacity_ah=100.0,
             nominal_voltage_v=12.0,
@@ -146,9 +140,7 @@ def test_passive_acoustic_is_storage_limited() -> None:
 
     assert summary["usable_capacity_wh"] == pytest.approx(960.0)
     assert summary["first_limiting_resource"] == "storage"
-    assert summary["storage_exhaustion"] == (
-        datetime(2026, 1, 2, 11, tzinfo=timezone.utc)
-    )
+    assert summary["storage_exhaustion"] == (datetime(2026, 1, 2, 11, tzinfo=timezone.utc))
 
 
 def ctd_yaml() -> str:
@@ -242,9 +234,7 @@ def test_load_json_and_python_representations_match(tmp_path: Path) -> None:
     )
     json_result = albatross.simulate(albatross.load_scenario(json_path)).summary()
 
-    assert json_result["usable_capacity_wh"] == pytest.approx(
-        yaml_result["usable_capacity_wh"]
-    )
+    assert json_result["usable_capacity_wh"] == pytest.approx(yaml_result["usable_capacity_wh"])
     assert json_result["first_limiting_resource"] == "storage"
 
 
@@ -280,8 +270,8 @@ def test_naive_loader_timestamp_is_rejected(tmp_path: Path) -> None:
     path = tmp_path / "naive.yaml"
     path.write_text(
         ctd_yaml().replace(
-            "deployment: \"2026-04-01T00:00:00Z\"",
-            "deployment: \"2026-04-01T00:00:00\"",
+            'deployment: "2026-04-01T00:00:00Z"',
+            'deployment: "2026-04-01T00:00:00"',
         ),
         encoding="utf-8",
     )

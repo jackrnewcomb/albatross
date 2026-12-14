@@ -86,15 +86,11 @@ class SimulationResult:
 
         columns = {
             "timestamp": [record.timestamp for record in self.timeline],
-            "battery_remaining_wh": [
-                record.battery_remaining_wh for record in self.timeline
-            ],
+            "battery_remaining_wh": [record.battery_remaining_wh for record in self.timeline],
             "battery_remaining_percent": [
                 record.battery_remaining_percent for record in self.timeline
             ],
-            "storage_remaining_mb": [
-                record.storage_remaining_mb for record in self.timeline
-            ],
+            "storage_remaining_mb": [record.storage_remaining_mb for record in self.timeline],
             "storage_used_mb": [record.storage_used_mb for record in self.timeline],
             "storage_remaining_percent": [
                 record.storage_remaining_percent for record in self.timeline
@@ -103,12 +99,8 @@ class SimulationResult:
             "temperature_c": [record.temperature_c for record in self.timeline],
             "payload_state": [record.payload_state for record in self.timeline],
             "data_produced_mb": [record.data_produced_mb for record in self.timeline],
-            "battery_exhaustion": [
-                record.battery_exhaustion for record in self.timeline
-            ],
-            "storage_exhaustion": [
-                record.storage_exhaustion for record in self.timeline
-            ],
+            "battery_exhaustion": [record.battery_exhaustion for record in self.timeline],
+            "storage_exhaustion": [record.storage_exhaustion for record in self.timeline],
             "recovery_marker": [record.recovery_marker for record in self.timeline],
         }
         return pd.DataFrame(columns)

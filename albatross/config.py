@@ -22,9 +22,7 @@ from .models import (
     TemperatureSeries,
 )
 
-_DURATION_PATTERN = re.compile(
-    r"^(?P<number>(?:\d+(?:\.\d*)?|\.\d+))(?P<unit>ms|s|m|h|d)$"
-)
+_DURATION_PATTERN = re.compile(r"^(?P<number>(?:\d+(?:\.\d*)?|\.\d+))(?P<unit>ms|s|m|h|d)$")
 
 
 class _UniqueKeyLoader(yaml.SafeLoader):  # type: ignore[misc]
@@ -200,9 +198,7 @@ def _parse_temperature(value: Any, field_name: str) -> ConstantTemperature | Tem
             )
         timestamps_value = temperature["timestamps"]
         temperatures_value = temperature["temperature_c"]
-        if not isinstance(timestamps_value, list) or not isinstance(
-            temperatures_value, list
-        ):
+        if not isinstance(timestamps_value, list) or not isinstance(temperatures_value, list):
             raise ScenarioValidationError(
                 field_name,
                 "CONFIG_TYPE_INVALID",

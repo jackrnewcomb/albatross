@@ -89,9 +89,7 @@ class Battery:
     def __post_init__(self) -> None:
         capacity = _finite_number(self.capacity_ah, "battery.capacity_ah")
         voltage = _finite_number(self.nominal_voltage_v, "battery.nominal_voltage_v")
-        discharge = _finite_number(
-            self.self_discharge_per_day, "battery.self_discharge_per_day"
-        )
+        discharge = _finite_number(self.self_discharge_per_day, "battery.self_discharge_per_day")
         if capacity <= 0:
             raise ScenarioValidationError(
                 "battery.capacity_ah",
@@ -171,9 +169,7 @@ class PayloadState:
     def __post_init__(self) -> None:
         current = _finite_number(self.current_a, "payload.state.current_a")
         rate = _finite_number(self.data_mb_per_s, "payload.state.data_mb_per_s")
-        sample = _finite_number(
-            self.data_mb_per_sample, "payload.state.data_mb_per_sample"
-        )
+        sample = _finite_number(self.data_mb_per_sample, "payload.state.data_mb_per_sample")
         if current < 0:
             raise ScenarioValidationError(
                 "payload.state.current_a",
@@ -349,9 +345,7 @@ class Scenario:
                 "must be at least one second",
             )
 
-        delay = _finite_number(
-            self.recovery_delay_days, "recovery_delay_days"
-        )
+        delay = _finite_number(self.recovery_delay_days, "recovery_delay_days")
         if delay < 0:
             raise ScenarioValidationError(
                 "recovery_delay_days",
@@ -397,9 +391,7 @@ class Scenario:
                     "must be at least one time step",
                 )
 
-        effective_recovery = self.scheduled_recovery + timedelta(
-            days=delay
-        )
+        effective_recovery = self.scheduled_recovery + timedelta(days=delay)
         mission_duration = effective_recovery - self.deployment
         if mission_duration % self.time_step != timedelta(0):
             raise ScenarioValidationError(
